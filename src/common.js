@@ -311,53 +311,143 @@ export async function handleUnaryRequest(res, service, model, requestBody, fromP
 }
 
 /**
- * Handles requests for listing available models. It fetches models from the
- * service, transforms them to the format expected by the client (OpenAI, Claude, etc.),
- * and sends the JSON response.
+
+ * Handles requests for listing available models. It fetches models from all
+
+ * providers in DEFAULT_MODEL_PROVIDERS, aggregates them, and transforms them
+
+ * to the format expected by the client (OpenAI, Claude, etc.).
+
  * @param {http.IncomingMessage} req The HTTP request object.
+
  * @param {http.ServerResponse} res The HTTP response object.
+
  * @param {string} endpointType The type of endpoint being called (e.g., OPENAI_MODEL_LIST).
+
  * @param {Object} CONFIG - The server configuration object.
+
  */
+
 export async function handleModelListRequest(req, res, service, endpointType, CONFIG, providerPoolManager, pooluuid) {
+
     try{
+
         const clientProviderMap = {
+
             [ENDPOINT_TYPE.OPENAI_MODEL_LIST]: MODEL_PROTOCOL_PREFIX.OPENAI,
+
             [ENDPOINT_TYPE.GEMINI_MODEL_LIST]: MODEL_PROTOCOL_PREFIX.GEMINI,
+
         };
 
 
+
+
+
         const fromProvider = clientProviderMap[endpointType];
-        const toProvider = CONFIG.MODEL_PROVIDER;
+
+
 
         if (!fromProvider) {
+
             throw new Error(`Unsupported endpoint type for model list: ${endpointType}`);
+
         }
 
-        // 1. Get the model list in the backend's native format.
-        const nativeModelList = await service.listModels();
-                
-        // 2. Convert the model list to the client's expected format, if necessary.
-        let clientModelList = nativeModelList;
-        if (!getProtocolPrefix(toProvider).includes(getProtocolPrefix(fromProvider))) {
-            console.log(`[ModelList Convert] Converting model list from ${toProvider} to ${fromProvider}`);
-            clientModelList = convertData(nativeModelList, 'modelList', toProvider, fromProvider);
-        } else {
-            console.log(`[ModelList Convert] Model list format matches. No conversion needed.`);
-        }
 
-        console.log(`[ModelList Response] Sending model list to client: ${JSON.stringify(clientModelList)}`);
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify(clientModelList));
-    } catch (error) {
-        console.error('\n[Server] Error during model list processing:', error.stack);
-        if (providerPoolManager) {
-            // 如果是号池模式，并且请求处理失败，则标记当前使用的提供者为不健康
-            providerPoolManager.markProviderUnhealthy(toProvider, {
-                uuid: pooluuid
+
+        // Import getProviderModels to get the static model list
+
+        const { getProviderModels, getAllProviderModels } = await import('./provider-models.js');
+
+
+
+        // Aggregate models from all providers in DEFAULT_MODEL_PROVIDERS
+
+        const allModels = [];
+
+        const modelProviders = CONFIG.DEFAULT_MODEL_PROVIDERS || [CONFIG.MODEL_PROVIDER];
+
+        
+
+        // Use a Set to avoid duplicate models
+
+        const modelSet = new Set();
+
+        
+
+        for (const providerType of modelProviders) {
+
+            const models = getProviderModels(providerType);
+
+            models.forEach(model => {
+
+                if (!modelSet.has(model)) {
+
+                    modelSet.add(model);
+
+                    // Create model entry in OpenAI format
+
+                    allModels.push({
+
+                        id: model,
+
+                        object: 'model',
+
+                        created: Math.floor(Date.now() / 1000),
+
+                        owned_by: providerType
+
+                    });
+
+                }
+
             });
+
         }
+
+
+
+        // Create the response in the client's expected format
+
+        let clientModelList = {
+
+            object: 'list',
+
+            data: allModels
+
+        };
+
+
+
+        console.log(`[ModelList Response] Sending aggregated model list from ${modelProviders.length} provider(s): ${allModels.length} model(s)`);
+
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+
+        res.end(JSON.stringify(clientModelList));
+
+    } catch (error) {
+
+        console.error('\n[Server] Error during model list processing:', error.stack);
+
+        const toProvider = CONFIG.MODEL_PROVIDER;
+
+        if (providerPoolManager) {
+
+            // 如果是号池模式，并且请求处理失败，则标记当前使用的提供者为不健康
+
+            providerPoolManager.markProviderUnhealthy(toProvider, {
+
+                uuid: pooluuid
+
+            });
+
+        }
+
     }
+
+
+
 }
 
 /**

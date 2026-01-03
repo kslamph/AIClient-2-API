@@ -130,12 +130,22 @@ export class ProviderPoolManager {
         // 如果指定了模型，则排除不支持该模型的提供商
         if (requestedModel) {
             const modelFilteredProviders = availableAndHealthyProviders.filter(p => {
-                // 如果提供商没有配置 notSupportedModels，则认为它支持所有模型
-                if (!p.config.notSupportedModels || !Array.isArray(p.config.notSupportedModels)) {
-                    return true;
+                // 首先检查 notSupportedModels（显式排除的模型）
+                if (p.config.notSupportedModels && Array.isArray(p.config.notSupportedModels)) {
+                    if (p.config.notSupportedModels.includes(requestedModel)) {
+                        return false; // 模型在排除列表中
+                    }
                 }
-                // 检查 notSupportedModels 数组中是否包含请求的模型，如果包含则排除
-                return !p.config.notSupportedModels.includes(requestedModel);
+                
+                // 然后检查 PROVIDER_MODELS（支持的模型列表）
+                // 如果提供商有明确的模型列表，检查模型是否在其中
+                const supportedModels = getProviderModels(providerType);
+                if (supportedModels.length > 0) {
+                    return supportedModels.includes(requestedModel);
+                }
+                
+                // 如果没有明确的模型列表，认为支持所有模型（向后兼容）
+                return true;
             });
 
             if (modelFilteredProviders.length === 0) {

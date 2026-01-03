@@ -277,11 +277,54 @@ export async function getApiServiceWithFallback(config, requestedModel = null, o
     let actualModel = null;
     
     if (providerPoolManager && config.providerPools && config.providerPools[config.MODEL_PROVIDER]) {
-        const selectedResult = providerPoolManager.selectProviderWithFallback(
+        // Try the primary provider first
+        let selectedResult = providerPoolManager.selectProviderWithFallback(
             config.MODEL_PROVIDER,
             requestedModel,
             { skipUsageCount: true }
         );
+        
+        // If primary provider doesn't support the model or has no healthy providers,
+        // try other providers in DEFAULT_MODEL_PROVIDERS
+        if (!selectedResult && requestedModel && config.DEFAULT_MODEL_PROVIDERS && config.DEFAULT_MODEL_PROVIDERS.length > 1) {
+            console.log(`[API Service] Primary provider ${config.MODEL_PROVIDER} cannot serve model ${requestedModel}, trying other providers...`);
+            
+            // Import getProviderModels to check model support
+            const { getProviderModels } = await import('./provider-models.js');
+            
+            // Try each provider in DEFAULT_MODEL_PROVIDERS (excluding the primary one)
+            for (const providerType of config.DEFAULT_MODEL_PROVIDERS) {
+                if (providerType === config.MODEL_PROVIDER) {
+                    continue; // Skip primary provider, we already tried it
+                }
+                
+                // Check if this provider has a pool configured
+                if (!config.providerPools[providerType] || config.providerPools[providerType].length === 0) {
+                    console.log(`[API Service] Skipping ${providerType}: no pool configured`);
+                    continue;
+                }
+                
+                // Check if this provider supports the requested model
+                const supportedModels = getProviderModels(providerType);
+                if (supportedModels.length > 0 && !supportedModels.includes(requestedModel)) {
+                    console.log(`[API Service] Skipping ${providerType}: model ${requestedModel} not supported`);
+                    continue;
+                }
+                
+                // Try to select a provider from this type
+                console.log(`[API Service] Trying provider type: ${providerType}`);
+                selectedResult = providerPoolManager.selectProviderWithFallback(
+                    providerType,
+                    requestedModel,
+                    { skipUsageCount: true }
+                );
+                
+                if (selectedResult) {
+                    console.log(`[API Service] Successfully selected provider ${providerType} for model ${requestedModel}`);
+                    break; // Found a working provider, stop searching
+                }
+            }
+        }
         
         if (selectedResult) {
             const { config: selectedProviderConfig, actualProviderType: selectedType, isFallback: fallbackUsed, actualModel: fallbackModel } = selectedResult;
@@ -291,7 +334,7 @@ export async function getApiServiceWithFallback(config, requestedModel = null, o
             delete serviceConfig.providerPools;
             
             actualProviderType = selectedType;
-            isFallback = fallbackUsed;
+            isFallback = fallbackUsed || (selectedType !== config.MODEL_PROVIDER);
             selectedUuid = selectedProviderConfig.uuid;
             actualModel = fallbackModel;
             
