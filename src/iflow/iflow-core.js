@@ -26,7 +26,7 @@ export class IFlowApiService {
     constructor(config) {
         this.config = config;
         this.oauth = new IFlowOAuth2({
-            credsPath: expandTilde(config.IFLOW_OAUTH_CREDS_FILE_PATH),
+            credsPath: expandTilde(config.OPENAI_IFLOW_OAUTH_CREDS_FILE_PATH || config.IFLOW_OAUTH_CREDS_FILE_PATH),
             callbackPort: 11451
         });
         this.apiKey = null;

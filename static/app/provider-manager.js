@@ -213,7 +213,7 @@ function renderProviders(providers) {
         'claude-custom',
         'claude-kiro-oauth',
         'openai-qwen-oauth',
-        'iflow-oauth',
+        'openai-iflow-oauth',
         'openaiResponses-custom'
     ];
     
@@ -423,7 +423,7 @@ async function openProviderManager(providerType) {
  */
 function generateAuthButton(providerType) {
     // 只为支持OAuth的提供商显示授权按钮
-    const oauthProviders = ['gemini-cli-oauth', 'gemini-antigravity', 'openai-qwen-oauth', 'claude-kiro-oauth', 'iflow-oauth'];
+    const oauthProviders = ['gemini-cli-oauth', 'gemini-antigravity', 'openai-qwen-oauth', 'claude-kiro-oauth', 'openai-iflow-oauth'];
     
     if (!oauthProviders.includes(providerType)) {
         return '';
@@ -589,7 +589,7 @@ function getAuthFilePath(provider) {
         'gemini-antigravity': '~/.antigravity/oauth_creds.json',
         'openai-qwen-oauth': '~/.qwen/oauth_creds.json',
         'claude-kiro-oauth': '~/.aws/sso/cache/kiro-auth-token.json',
-        'iflow-oauth': '~/.iflow/auth.json'
+        'openai-iflow-oauth': '~/.iflow/auth.json'
     };
     return authFilePaths[provider] || (getCurrentLanguage() === 'en-US' ? 'Unknown Path' : '未知路径');
 }

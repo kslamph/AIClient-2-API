@@ -39,17 +39,16 @@ export const PROVIDER_MODELS = {
         'qwen3-coder-plus',
         'qwen3-coder-flash'
     ],
-'iflow-oauth': [
-    'qwen3-coder-plus',
-    'qwen3-max',
-    'qwen3-vl-plus',
-    'kimi-k2-0905',
-    'kimi-k2',
-    'glm-4.6',
-    'deepseek-v3.2',
-    'deepseek-r1'
-],
-};
+'openai-iflow-oauth': [
+        'qwen3-coder-plus',
+        'qwen3-max',
+        'qwen3-vl-plus',
+        'kimi-k2-0905',
+        'kimi-k2',
+        'glm-4.6',
+        'deepseek-v3.2',
+        'deepseek-r1'
+    ],};
 
 /**
  * 获取指定提供商类型支持的模型列表

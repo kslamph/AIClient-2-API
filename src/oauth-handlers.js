@@ -31,12 +31,12 @@ const OAUTH_PROVIDERS = {
         scope: ['https://www.googleapis.com/auth/cloud-platform'],
         logPrefix: '[Antigravity Auth]'
     },
-    'iflow-oauth': {
+    'openai-iflow-oauth': {
         clientId: '10009311001',
         clientSecret: '4Z3YjXycVsQvyGF1etiNlIBB4RsqSDtW',
         port: 11451,
         credentialsDir: '.iflow',
-        credentialsFile: 'auth.json',
+        credentialsFile: 'oauth_creds.json',
         scope: ['openid email profile offline_access'],
         logPrefix: '[iFlow Auth]'
     }
@@ -607,7 +607,7 @@ export async function handleQwenOAuth(currentConfig, options = {}) {
  * @returns {Promise<Object>} 返回授权URL和相关信息
  */
 export async function handleIFlowOAuth(currentConfig, options = {}) {
-    const config = OAUTH_PROVIDERS['iflow-oauth'];
+    const config = OAUTH_PROVIDERS['openai-iflow-oauth'];
     if (!config) {
         throw new Error('iFlow OAuth 配置未找到');
     }
@@ -640,7 +640,7 @@ export async function handleIFlowOAuth(currentConfig, options = {}) {
     return {
         authUrl,
         authInfo: {
-            provider: 'iflow-oauth',
+            provider: 'openai-iflow-oauth',
             redirectUri: redirectUri,
             port: port,
             state: state
@@ -659,7 +659,7 @@ export async function handleIFlowOAuth(currentConfig, options = {}) {
  * @param {Object} options - 额外选项
  */
 async function createIFlowCallbackServer(config, redirectUri, codeVerifier, state, credPath, port, options = {}) {
-    const provider = 'iflow-oauth';
+    const provider = 'openai-iflow-oauth';
     
     return new Promise((resolve, reject) => {
         const server = http.createServer(async (req, res) => {

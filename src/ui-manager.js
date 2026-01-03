@@ -1435,7 +1435,7 @@ export async function handleUIApiRequests(method, pathParam, req, res, currentCo
                 const result = await handleKiroOAuth(currentConfig, options);
                 authUrl = result.authUrl;
                 authInfo = result.authInfo;
-            } else if (providerType === 'iflow-oauth') {
+            } else if (providerType === 'openai-iflow-oauth') {
                 const result = await handleIFlowOAuth(currentConfig, options);
                 authUrl = result.authUrl;
                 authInfo = result.authInfo;

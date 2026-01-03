@@ -235,20 +235,20 @@ function getProviderTypeFields(providerType) {
                 placeholder: 'https://autopush-cloudcode-pa.sandbox.googleapis.com'
             }
         ],
-        'iflow-oauth': [
+        'openai-iflow-oauth': [
             {
-                id: 'IFLOW_OAUTH_CREDS_FILE_PATH',
+                id: 'OPENAI_IFLOW_OAUTH_CREDS_FILE_PATH',
                 label: isEn ? 'OAuth Credentials File Path' : 'OAuth凭据文件路径',
                 type: 'text',
-                placeholder: isEn ? 'e.g.: ~/.iflow/auth.json' : '例如: ~/.iflow/auth.json'
+                placeholder: isEn ? 'e.g.: ~/.iflow/oauth_creds.json' : '例如: ~/.iflow/oauth_creds.json'
             },
             {
-                id: 'IFLOW_BASE_URL',
+                id: 'OPENAI_IFLOW_BASE_URL',
                 label: `iFlow Base URL <span class="optional-tag">${t('config.optional')}</span>`,
                 type: 'text',
                 placeholder: 'https://apis.iflow.cn/v1'
             }
-        ]
+        ],
     };
     
     return fieldConfigs[providerType] || [];

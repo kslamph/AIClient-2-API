@@ -429,10 +429,9 @@ export function getServiceAdapter(config) {
             case MODEL_PROVIDER.QWEN_API:
                 serviceInstances[providerKey] = new QwenApiServiceAdapter(config);
                 break;
-            case MODEL_PROVIDER.IFLOW_OAUTH:
-                serviceInstances[providerKey] = new IFlowApiServiceAdapter(config);
-                break;
-            default:
+            case MODEL_PROVIDER.OPENAI_IFLOW_OAUTH:
+                    serviceInstances[providerKey] = new IFlowApiServiceAdapter(config);
+                    break;            default:
                 throw new Error(`Unsupported model provider: ${provider}`);
         }
     }

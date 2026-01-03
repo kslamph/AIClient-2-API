@@ -57,15 +57,14 @@ export const PROVIDER_MAPPINGS = [
     },
     {
         // iFlow OAuth 配置
-        dirName: 'iflow',
-        patterns: ['configs/iflow/', '/iflow/'],
-        providerType: 'iflow-oauth',
-        credPathKey: 'IFLOW_OAUTH_CREDS_FILE_PATH',
-        defaultCheckModel: 'iflow-v1',
-        displayName: 'iFlow OAuth',
-        needsProjectId: false,
-        urlKeys: ['IFLOW_BASE_URL']
-    }
+            dirName: 'iflow',
+            patterns: ['configs/iflow/', '/iflow/'],
+            providerType: 'openai-iflow-oauth',
+            credPathKey: 'OPENAI_IFLOW_OAUTH_CREDS_FILE_PATH',
+            defaultCheckModel: 'qwen3-coder-plus',
+            displayName: 'iFlow OAuth',
+            needsProjectId: false,
+            urlKeys: ['OPENAI_IFLOW_BASE_URL']    }
 ];
 
 /**
