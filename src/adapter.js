@@ -5,6 +5,7 @@ import { OpenAIApiService } from './openai/openai-core.js'; // 导入OpenAIApiSe
 import { ClaudeApiService } from './claude/claude-core.js'; // 导入ClaudeApiService
 import { KiroApiService } from './claude/claude-kiro.js'; // 导入KiroApiService
 import { QwenApiService } from './openai/qwen-core.js'; // 导入QwenApiService
+import { IFlowApiService } from './iflow/iflow-core.js'; // 导入IFlowApiService
 import { MODEL_PROVIDER } from './common.js'; // 导入 MODEL_PROVIDER
 
 // 定义AI服务适配器接口
@@ -357,6 +358,46 @@ export class QwenApiServiceAdapter extends ApiServiceAdapter {
     }
 }
 
+// iFlow API 服务适配器
+export class IFlowApiServiceAdapter extends ApiServiceAdapter {
+    constructor(config) {
+        super();
+        this.iFlowApiService = new IFlowApiService(config);
+    }
+
+    async generateContent(model, requestBody) {
+        if (!this.iFlowApiService.isInitialized) {
+            console.warn("iFlowApiService not initialized, attempting to re-initialize...");
+            await this.iFlowApiService.initialize();
+        }
+        return this.iFlowApiService.generateContent(model, requestBody);
+    }
+
+    async *generateContentStream(model, requestBody) {
+        if (!this.iFlowApiService.isInitialized) {
+            console.warn("iFlowApiService not initialized, attempting to re-initialize...");
+            await this.iFlowApiService.initialize();
+        }
+        yield* this.iFlowApiService.generateContentStream(model, requestBody);
+    }
+
+    async listModels() {
+        if (!this.iFlowApiService.isInitialized) {
+            console.warn("iFlowApiService not initialized, attempting to re-initialize...");
+            await this.iFlowApiService.initialize();
+        }
+        return this.iFlowApiService.listModels();
+    }
+
+    async refreshToken() {
+        if (this.iFlowApiService.isTokenExpired()) {
+            console.log(`[iFlow] Token expired, refreshing...`);
+            return this.iFlowApiService.refreshToken();
+        }
+        return Promise.resolve();
+    }
+}
+
 // 用于存储服务适配器单例的映射
 export const serviceInstances = {};
 
@@ -387,6 +428,9 @@ export function getServiceAdapter(config) {
                 break;
             case MODEL_PROVIDER.QWEN_API:
                 serviceInstances[providerKey] = new QwenApiServiceAdapter(config);
+                break;
+            case MODEL_PROVIDER.IFLOW_OAUTH:
+                serviceInstances[providerKey] = new IFlowApiServiceAdapter(config);
                 break;
             default:
                 throw new Error(`Unsupported model provider: ${provider}`);

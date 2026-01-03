@@ -234,6 +234,20 @@ function getProviderTypeFields(providerType) {
                 type: 'text',
                 placeholder: 'https://autopush-cloudcode-pa.sandbox.googleapis.com'
             }
+        ],
+        'iflow-oauth': [
+            {
+                id: 'IFLOW_OAUTH_CREDS_FILE_PATH',
+                label: isEn ? 'OAuth Credentials File Path' : 'OAuth凭据文件路径',
+                type: 'text',
+                placeholder: isEn ? 'e.g.: ~/.iflow/auth.json' : '例如: ~/.iflow/auth.json'
+            },
+            {
+                id: 'IFLOW_BASE_URL',
+                label: `iFlow Base URL <span class="optional-tag">${t('config.optional')}</span>`,
+                type: 'text',
+                placeholder: 'https://apis.iflow.cn/v1'
+            }
         ]
     };
     

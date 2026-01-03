@@ -56,7 +56,7 @@ import { getAllProviderModels, getProviderModels } from './provider-models.js';
 import { CONFIG } from './config-manager.js';
 import { serviceInstances, getServiceAdapter } from './adapter.js';
 import { initApiService } from './service-manager.js';
-import { handleGeminiCliOAuth, handleGeminiAntigravityOAuth, handleQwenOAuth, handleKiroOAuth } from './oauth-handlers.js';
+import { handleGeminiCliOAuth, handleGeminiAntigravityOAuth, handleQwenOAuth, handleKiroOAuth, handleIFlowOAuth } from './oauth-handlers.js';
 import {
     generateUUID,
     normalizePath,
@@ -1433,6 +1433,10 @@ export async function handleUIApiRequests(method, pathParam, req, res, currentCo
                 // Kiro OAuth 支持多种认证方式
                 // options.method 可以是: 'google' | 'github' | 'builder-id'
                 const result = await handleKiroOAuth(currentConfig, options);
+                authUrl = result.authUrl;
+                authInfo = result.authInfo;
+            } else if (providerType === 'iflow-oauth') {
+                const result = await handleIFlowOAuth(currentConfig, options);
                 authUrl = result.authUrl;
                 authInfo = result.authInfo;
             } else {

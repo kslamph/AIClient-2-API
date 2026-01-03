@@ -54,6 +54,17 @@ export const PROVIDER_MAPPINGS = [
         displayName: 'Gemini Antigravity',
         needsProjectId: true,
         urlKeys: ['ANTIGRAVITY_BASE_URL_DAILY', 'ANTIGRAVITY_BASE_URL_AUTOPUSH']
+    },
+    {
+        // iFlow OAuth 配置
+        dirName: 'iflow',
+        patterns: ['configs/iflow/', '/iflow/'],
+        providerType: 'iflow-oauth',
+        credPathKey: 'IFLOW_OAUTH_CREDS_FILE_PATH',
+        defaultCheckModel: 'iflow-v1',
+        displayName: 'iFlow OAuth',
+        needsProjectId: false,
+        urlKeys: ['IFLOW_BASE_URL']
     }
 ];
 

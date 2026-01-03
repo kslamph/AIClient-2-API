@@ -28,6 +28,7 @@ export const MODEL_PROVIDER = {
     CLAUDE_CUSTOM: 'claude-custom',
     KIRO_API: 'claude-kiro-oauth',
     QWEN_API: 'openai-qwen-oauth',
+    IFLOW_OAUTH: 'iflow-oauth',
 }
 
 /**
@@ -37,10 +38,16 @@ export const MODEL_PROVIDER = {
  * @returns {string} The protocol prefix (e.g., 'gemini', 'openai', 'claude').
  */
 export function getProtocolPrefix(provider) {
+    // Special handling for providers that use openai protocol
+    if (provider === 'iflow-oauth') {
+        return 'openai';
+    }
+    
     const hyphenIndex = provider.indexOf('-');
     if (hyphenIndex !== -1) {
         return provider.substring(0, hyphenIndex);
     }
+    
     return provider; // Return original if no hyphen is found
 }
 

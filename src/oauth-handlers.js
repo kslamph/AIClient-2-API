@@ -30,6 +30,15 @@ const OAUTH_PROVIDERS = {
         credentialsFile: 'oauth_creds.json',
         scope: ['https://www.googleapis.com/auth/cloud-platform'],
         logPrefix: '[Antigravity Auth]'
+    },
+    'iflow-oauth': {
+        clientId: '10009311001',
+        clientSecret: '4Z3YjXycVsQvyGF1etiNlIBB4RsqSDtW',
+        port: 11451,
+        credentialsDir: '.iflow',
+        credentialsFile: 'auth.json',
+        scope: ['openid email profile offline_access'],
+        logPrefix: '[iFlow Auth]'
     }
 };
 
@@ -589,6 +598,209 @@ export async function handleQwenOAuth(currentConfig, options = {}) {
         console.error(`${QWEN_OAUTH_CONFIG.logPrefix} 请求失败:`, error);
         throw new Error(`Qwen OAuth 授权失败: ${error.message}`);
     }
+}
+
+/**
+ * 处理 iFlow OAuth 授权
+ * @param {Object} currentConfig - 当前配置对象
+ * @param {Object} options - 额外选项
+ * @returns {Promise<Object>} 返回授权URL和相关信息
+ */
+export async function handleIFlowOAuth(currentConfig, options = {}) {
+    const config = OAUTH_PROVIDERS['iflow-oauth'];
+    if (!config) {
+        throw new Error('iFlow OAuth 配置未找到');
+    }
+    
+    const codeVerifier = generateCodeVerifier();
+    const codeChallenge = generateCodeChallenge(codeVerifier);
+    const state = crypto.randomBytes(16).toString('base64url');
+    
+    const port = parseInt(options.port) || config.port;
+    const redirectUri = `http://localhost:${port}/auth/callback`;
+    
+    // 构建授权 URL
+    const authUrl = `https://iflow.cn/oauth?` +
+        `client_id=${config.clientId}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `response_type=code&` +
+        `code_challenge=${codeChallenge}&` +
+        `code_challenge_method=S256&` +
+        `state=${state}`;
+    
+    // 启动回调服务器
+    const credPath = path.join(os.homedir(), config.credentialsDir, config.credentialsFile);
+    
+    try {
+        await createIFlowCallbackServer(config, redirectUri, codeVerifier, state, credPath, port, options);
+    } catch (error) {
+        throw new Error(`启动 iFlow 回调服务器失败: ${error.message}`);
+    }
+    
+    return {
+        authUrl,
+        authInfo: {
+            provider: 'iflow-oauth',
+            redirectUri: redirectUri,
+            port: port,
+            state: state
+        }
+    };
+}
+
+/**
+ * 创建 iFlow OAuth 回调服务器
+ * @param {Object} config - OAuth 配置
+ * @param {string} redirectUri - 重定向 URI
+ * @param {string} codeVerifier - PKCE 代码验证器
+ * @param {string} state - 状态参数
+ * @param {string} credPath - 凭据保存路径
+ * @param {number} port - 服务器端口
+ * @param {Object} options - 额外选项
+ */
+async function createIFlowCallbackServer(config, redirectUri, codeVerifier, state, credPath, port, options = {}) {
+    const provider = 'iflow-oauth';
+    
+    return new Promise((resolve, reject) => {
+        const server = http.createServer(async (req, res) => {
+            try {
+                // 只处理 /auth/callback 路径
+                if (!req.url.startsWith('/auth/callback')) {
+                    res.writeHead(204);
+                    res.end();
+                    return;
+                }
+                
+                const url = new URL(req.url, redirectUri);
+                const code = url.searchParams.get('code');
+                const returnedState = url.searchParams.get('state');
+                const errorParam = url.searchParams.get('error');
+                
+                if (code) {
+                    // 验证 state
+                    if (returnedState !== state) {
+                        console.error(`${config.logPrefix} State 不匹配: 期望 ${state}, 收到 ${returnedState}`);
+                        res.writeHead(400, { 'Content-Type': 'text/html; charset=utf-8' });
+                        res.end(generateResponsePage(false, 'State 不匹配，可能存在 CSRF 攻击'));
+                        server.close(() => {
+                            activeServers.delete(provider);
+                        });
+                        return;
+                    }
+                    
+                    console.log(`${config.logPrefix} 收到来自 iFlow 的成功回调: ${req.url}`);
+                    
+                    try {
+                        // 交换授权码获取令牌
+                        console.log(`${config.logPrefix} 正在交换授权码获取令牌...`);
+                        const tokenResponse = await fetch('https://iflow.cn/oauth/token', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/x-www-form-urlencoded',
+                                'Accept': 'application/json'
+                            },
+                            body: new URLSearchParams({
+                                grant_type: 'authorization_code',
+                                code: code,
+                                redirect_uri: redirectUri,
+                                code_verifier: codeVerifier,
+                                client_id: config.clientId
+                            })
+                        });
+                        
+                        if (!tokenResponse.ok) {
+                            const errorText = await tokenResponse.text();
+                            console.error(`${config.logPrefix} 获取令牌失败: ${tokenResponse.status} ${errorText}`);
+                            throw new Error(`获取令牌失败: ${tokenResponse.status} ${errorText}`);
+                        }
+                        
+                        const tokens = await tokenResponse.json();
+                        console.log(`${config.logPrefix} 成功获取令牌`);
+                        
+                        let finalCredPath = credPath;
+                        
+                        // 如果指定了保存到 configs 目录
+                        if (options.saveToConfigs) {
+                            const providerDir = 'iflow';
+                            const targetDir = path.join(process.cwd(), 'configs', providerDir);
+                            await fs.promises.mkdir(targetDir, { recursive: true });
+                            const timestamp = Date.now();
+                            const filename = `${timestamp}_oauth_creds.json`;
+                            finalCredPath = path.join(targetDir, filename);
+                        }
+                        
+                        await fs.promises.mkdir(path.dirname(finalCredPath), { recursive: true });
+                        await fs.promises.writeFile(finalCredPath, JSON.stringify(tokens, null, 2));
+                        console.log(`${config.logPrefix} 新令牌已接收并保存到文件: ${finalCredPath}`);
+                        
+                        const relativePath = path.relative(process.cwd(), finalCredPath);
+                        
+                        // 广播授权成功事件
+                        broadcastEvent('oauth_success', {
+                            provider: provider,
+                            credPath: finalCredPath,
+                            relativePath: relativePath,
+                            timestamp: new Date().toISOString()
+                        });
+                        
+                        // 自动关联新生成的凭据到 Pools
+                        await autoLinkProviderConfigs(CONFIG);
+                        
+                        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+                        res.end(generateResponsePage(true, '您可以关闭此页面'));
+                    } catch (tokenError) {
+                        console.error(`${config.logPrefix} 获取令牌失败:`, tokenError);
+                        res.writeHead(500, { 'Content-Type': 'text/html; charset=utf-8' });
+                        res.end(generateResponsePage(false, `获取令牌失败: ${tokenError.message}`));
+                    } finally {
+                        server.close(() => {
+                            activeServers.delete(provider);
+                        });
+                    }
+                } else if (errorParam) {
+                    const errorMessage = `授权失败。iFlow 返回错误: ${errorParam}`;
+                    console.error(`${config.logPrefix}`, errorMessage);
+                    
+                    res.writeHead(400, { 'Content-Type': 'text/html; charset=utf-8' });
+                    res.end(generateResponsePage(false, errorMessage));
+                    server.close(() => {
+                        activeServers.delete(provider);
+                    });
+                } else {
+                    console.log(`${config.logPrefix} 忽略无关请求: ${req.url}`);
+                    res.writeHead(204);
+                    res.end();
+                }
+            } catch (error) {
+                console.error(`${config.logPrefix} 处理回调时出错:`, error);
+                res.writeHead(500, { 'Content-Type': 'text/html; charset=utf-8' });
+                res.end(generateResponsePage(false, `服务器错误: ${error.message}`));
+                
+                if (server.listening) {
+                    server.close(() => {
+                        activeServers.delete(provider);
+                    });
+                }
+            }
+        });
+        
+        server.on('error', (err) => {
+            if (err.code === 'EADDRINUSE') {
+                console.error(`${config.logPrefix} 端口 ${port} 已被占用`);
+                reject(new Error(`端口 ${port} 已被占用`));
+            } else {
+                console.error(`${config.logPrefix} 服务器错误:`, err);
+                reject(err);
+            }
+        });
+        
+        const host = '0.0.0.0';
+        server.listen(port, host, () => {
+            console.log(`${config.logPrefix} OAuth 回调服务器已启动于 ${host}:${port}`);
+            activeServers.set(provider, { server, port });
+            resolve(server);
+        });
+    });
 }
 
 /**
