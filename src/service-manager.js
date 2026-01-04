@@ -513,23 +513,62 @@ async function fetchProviderModels(config, providerPoolManager) {
         }
         
         try {
-            // Import fetch function
+            // Import necessary modules
             const { fetchAntigravityModels } = await import('./fetch-antigravity-models.js');
-            
-            // Load credentials file
+            const { OAuth2Client } = await import('google-auth-library');
             const fs = await import('fs');
             const path = await import('path');
             const os = await import('os');
+            const { getProxyConfigForProvider, getGoogleAuthProxyConfig } = await import('./proxy-utils.js');
+
+            // Constants from Antigravity core
+            const OAUTH_CLIENT_ID = '1071006060591-tmhssin2h21lcre235vtolojh4g403ep.apps.googleusercontent.com';
+            const OAUTH_CLIENT_SECRET = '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';
+            const REFRESH_SKEW = 3000; // 3000秒（50分钟）提前刷新Token
+
+            // Setup OAuth2Client
+            const proxyConfig = getGoogleAuthProxyConfig(providerConfig, 'gemini-antigravity');
+            const oauth2Options = {
+                clientId: OAUTH_CLIENT_ID,
+                clientSecret: OAUTH_CLIENT_SECRET,
+            };
             
+            if (proxyConfig) {
+                oauth2Options.transporterOptions = proxyConfig;
+                console.log('[Model Fetch] Using proxy for OAuth2Client');
+            }
+
+            const authClient = new OAuth2Client(oauth2Options);
+
             // Expand tilde if present
             let expandedPath = credsPath;
             if (credsPath.startsWith('~')) {
                 expandedPath = path.join(os.homedir(), credsPath.slice(1));
             }
             
-            // Read credentials file
+            // Read and set credentials
             const credsContent = fs.readFileSync(expandedPath, 'utf8');
-            const credentials = JSON.parse(credsContent);
+            let credentials = JSON.parse(credsContent);
+            authClient.setCredentials(credentials);
+
+            // Check if token is expiring soon and refresh if needed
+            const isTokenExpiringSoon = () => {
+                if (!credentials.expiry_date) return false;
+                const currentTime = Date.now();
+                const expiryTime = credentials.expiry_date;
+                const refreshSkewMs = REFRESH_SKEW * 1000;
+                return expiryTime <= (currentTime + refreshSkewMs);
+            };
+
+            if (isTokenExpiringSoon()) {
+                console.log('[Model Fetch] Token is expiring soon, refreshing...');
+                const { credentials: newCredentials } = await authClient.refreshAccessToken();
+                credentials = newCredentials;
+                authClient.setCredentials(credentials);
+                // Save refreshed credentials back to the file
+                fs.writeFileSync(expandedPath, JSON.stringify(credentials, null, 2));
+                console.log(`[Model Fetch] Token refreshed and saved to ${expandedPath}`);
+            }
             
             if (!credentials.access_token) {
                 console.log(`[Model Fetch] No access token found in credentials for ${providerType}`);
