@@ -231,6 +231,9 @@ export async function initApiService(config) {
     } else {
         console.log('[Initialization] No provider pools configured. Skipping node initialization.');
     }
+
+    // Dynamically fetch models for providers that support it
+    await fetchProviderModels(config, providerPoolManager);
     return serviceInstances; // Return the collection of initialized service instances
 }
 
@@ -472,4 +475,82 @@ export async function getProviderStatus(config, options = {}) {
         unhealthyCount,
         unhealthyRatio
     };
+}
+
+/**
+ * Dynamically fetch models for providers that support it
+ * @param {Object} config - Configuration object
+ * @param {Object} providerPoolManager - Provider pool manager instance
+ */
+async function fetchProviderModels(config, providerPoolManager) {
+    console.log('[Model Fetch] Checking for dynamic model updates...');
+    
+    // Only fetch models for antigravity for now
+    const providerType = 'gemini-antigravity';
+    
+    // Check if this provider is configured and has credentials
+    if (!config.providerPools || !config.providerPools[providerType]) {
+        console.log(`[Model Fetch] Provider ${providerType} not configured, skipping`);
+        return;
+    }
+    
+    const providerConfigs = config.providerPools[providerType];
+    if (!Array.isArray(providerConfigs) || providerConfigs.length === 0) {
+        console.log(`[Model Fetch] No configured nodes for ${providerType}`);
+        return;
+    }
+    
+    // Find the first enabled provider with credentials
+    for (const providerConfig of providerConfigs) {
+        if (providerConfig.isDisabled) {
+            continue;
+        }
+        
+        // Check if provider has OAuth credentials
+        const credsPath = providerConfig.ANTIGRAVITY_OAUTH_CREDS_FILE_PATH;
+        if (!credsPath) {
+            continue;
+        }
+        
+        try {
+            // Import fetch function
+            const { fetchAntigravityModels } = await import('./fetch-antigravity-models.js');
+            
+            // Load credentials file
+            const fs = await import('fs');
+            const path = await import('path');
+            const os = await import('os');
+            
+            // Expand tilde if present
+            let expandedPath = credsPath;
+            if (credsPath.startsWith('~')) {
+                expandedPath = path.join(os.homedir(), credsPath.slice(1));
+            }
+            
+            // Read credentials file
+            const credsContent = fs.readFileSync(expandedPath, 'utf8');
+            const credentials = JSON.parse(credsContent);
+            
+            if (!credentials.access_token) {
+                console.log(`[Model Fetch] No access token found in credentials for ${providerType}`);
+                continue;
+            }
+            
+            // Fetch models
+            const models = await fetchAntigravityModels(credentials.access_token);
+            
+            if (models && models.length > 0) {
+                // Import update function
+                const { updateProviderModels } = await import('./provider-models.js');
+                
+                // Update models
+                updateProviderModels(providerType, models);
+                console.log(`[Model Fetch] Successfully updated ${providerType} with ${models.length} models`);
+                break; // Only need to fetch once
+            }
+        } catch (error) {
+            console.error(`[Model Fetch] Failed to fetch models for ${providerType}:`, error.message);
+            // Continue to next provider
+        }
+    }
 }

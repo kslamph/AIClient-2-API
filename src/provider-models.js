@@ -1,6 +1,7 @@
 /**
  * 各提供商支持的模型列表
  * 用于前端UI选择不支持的模型
+ * 注意：这些是默认值，系统启动时会尝试动态更新
  */
 
 export const PROVIDER_MODELS = {
@@ -19,9 +20,9 @@ export const PROVIDER_MODELS = {
         'gemini-3-pro-preview',
         'gemini-3-flash-preview',
         'gemini-2.5-flash',
-        'gemini-claude-sonnet-4-5',
-        'gemini-claude-sonnet-4-5-thinking',
-        'gemini-claude-opus-4-5-thinking'
+        'claude-sonnet-4-5',
+        'claude-sonnet-4-5-thinking',
+        'claude-opus-4-5-thinking'
     ],
     'claude-custom': [],
     'claude-kiro-oauth': [
@@ -39,7 +40,7 @@ export const PROVIDER_MODELS = {
         'qwen3-coder-plus',
         'qwen3-coder-flash'
     ],
-'openai-iflow-oauth': [
+    'openai-iflow-oauth': [
         'qwen3-coder-plus',
         'qwen3-max',
         'qwen3-vl-plus',
@@ -48,7 +49,8 @@ export const PROVIDER_MODELS = {
         'glm-4.6',
         'deepseek-v3.2',
         'deepseek-r1'
-    ],};
+    ],
+};
 
 /**
  * 获取指定提供商类型支持的模型列表
@@ -65,4 +67,16 @@ export function getProviderModels(providerType) {
  */
 export function getAllProviderModels() {
     return PROVIDER_MODELS;
+}
+
+/**
+ * 动态更新提供商的模型列表
+ * @param {string} providerType - 提供商类型
+ * @param {Array<string>} models - 新的模型列表
+ */
+export function updateProviderModels(providerType, models) {
+    if (PROVIDER_MODELS[providerType]) {
+        PROVIDER_MODELS[providerType] = models;
+        console.log(`[ProviderModels] Updated ${providerType} models: ${models.length} models`);
+    }
 }
