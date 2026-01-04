@@ -78,20 +78,88 @@ export class IFlowApiService {
                     temperature: request.temperature || 0.7,
                     top_p: request.top_p || 1,
                     max_tokens: request.max_tokens || 2048,
-                    stream: request.stream || false
+                    stream: false
                 },
                 {
                     headers: {
                         'Authorization': `Bearer ${this.apiKey}`,
                         'Content-Type': 'application/json'
                     },
-                    responseType: request.stream ? 'stream' : 'json'
+                    responseType: 'json'
                 }
             );
 
             return response.data;
         } catch (error) {
             console.error('[iFlow] API request failed:', error.message);
+            throw error;
+        }
+    }
+
+    /**
+     * Generate content with streaming
+     */
+    async *generateContentStream(model, request) {
+        if (!this.isInitialized) {
+            await this.initialize();
+        }
+
+        // iFlow API uses apiKey for authorization
+        this.apiKey = await this.oauth.getApiKey();
+
+        try {
+            const response = await axios.post(
+                `${IFLOW_API_BASE_URL}/chat/completions`,
+                {
+                    model: model,
+                    messages: request.messages,
+                    temperature: request.temperature || 0.7,
+                    top_p: request.top_p || 1,
+                    max_tokens: request.max_tokens || 2048,
+                    stream: true
+                },
+                {
+                    headers: {
+                        'Authorization': `Bearer ${this.apiKey}`,
+                        'Content-Type': 'application/json'
+                    },
+                    responseType: 'stream'
+                }
+            );
+
+            const stream = response.data;
+            let buffer = '';
+            let chunkCount = 0;
+            
+            for await (const chunk of stream) {
+                buffer += chunk.toString();
+                let newlineIndex;
+                while ((newlineIndex = buffer.indexOf('\n')) !== -1) {
+                    const line = buffer.substring(0, newlineIndex).trim();
+                    buffer = buffer.substring(newlineIndex + 1);
+
+                    // Handle both "data: " and "data:" formats
+                    if (line.startsWith('data:')) {
+                        const jsonData = line.substring(5).trim();
+                        if (jsonData === '[DONE]') {
+                            return;
+                        }
+                        try {
+                            const parsed = JSON.parse(jsonData);
+                            chunkCount++;
+                            yield parsed;
+                        } catch (e) {
+                            console.warn("[iFlow] Failed to parse stream chunk:", jsonData, 'Error:', e.message);
+                        }
+                    }
+                }
+            }
+        } catch (error) {
+            console.error('[iFlow] Stream API request failed:', error.message);
+            if (error.response) {
+                console.error('[iFlow] Response status:', error.response.status);
+                console.error('[iFlow] Response data:', error.response.data);
+            }
             throw error;
         }
     }
